@@ -1,7 +1,5 @@
--- Emma loader: run this once. Uses MAIN_ID to load pulse_hub (main) or emma_alt (alt).
--- Volt: execute emma.lua  |  loadstring: see README.md
 (function()
-	local MAIN_ID = 11830291345 -- your main Roblox user ID (profile URL number)
+	local MAIN_ID = 11454073490
 	local REPO = "https://raw.githubusercontent.com/sitebyjiro/emma/main/"
 
 	if not game:IsLoaded() then game.Loaded:Wait() end

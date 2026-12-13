@@ -1,5 +1,4 @@
 @echo off
-REM All-in-one: find Python, install deps, copy scripts to Volt, start pulse_server.py
 title Pulse Server (install + run)
 cd /d "%~dp0"
 setlocal EnableDelayedExpansion
@@ -9,7 +8,6 @@ echo.
 echo === Pulse Server - install if needed, then start ===
 echo.
 
-REM --- Find Python ---
 set "PY="
 py -3 -c "import sys" >nul 2>&1 && set "PY=py -3" && goto :py_ok
 py -c "import sys" >nul 2>&1 && set "PY=py" && goto :py_ok
@@ -36,18 +34,11 @@ if not defined PY goto :py_fail
 for /f "delims=" %%v in ('!PY! --version 2^>^&1') do echo Found %%v
 echo.
 
-REM --- lavalink.json ---
 if not exist "%~dp0lavalink.json" (
-    if exist "%~dp0lavalink.example.json" (
-        copy /y "%~dp0lavalink.example.json" "%~dp0lavalink.json" >nul
-        echo Created lavalink.json - edit host/password if needed.
-    ) else (
-        echo ERROR: lavalink.json is missing. Add it next to this .bat file.
-        goto :done_fail
-    )
+    echo ERROR: lavalink.json is missing. Add it next to this .bat file.
+    goto :done_fail
 )
 
-REM --- Python packages ---
 echo Checking Python packages...
 !PY! -c "import sounddevice, numpy" >nul 2>&1
 if errorlevel 1 (
@@ -62,7 +53,6 @@ if errorlevel 1 (
     echo OK: sounddevice, numpy
 )
 
-REM --- ffmpeg ---
 where ffmpeg >nul 2>&1
 if errorlevel 1 (
     echo WARNING: ffmpeg not on PATH. Music may not play.
@@ -71,7 +61,6 @@ if errorlevel 1 (
     echo OK: ffmpeg
 )
 
-REM --- Volt workspace scripts ---
 if not exist "%LOCALAPPDATA%\Volt\workspace\" mkdir "%LOCALAPPDATA%\Volt\workspace\" 2>nul
 echo In Roblox: loadstring from GitHub emma.lua ^(see README^). This PC only runs the music server.
 echo.

@@ -1,5 +1,3 @@
--- file: pulse_hub.lua | run via emma.lua on your MAIN account (or alone on main)
--- Start start_pulse_server.bat first. Alt uses emma.lua / emma_alt.lua.
 (function()
 	if not game:IsLoaded() then game.Loaded:Wait() end
 	local Players = game:GetService("Players")
@@ -13,7 +11,7 @@
 	local Workspace = game:GetService("Workspace")
 	local CoreGui = game:GetService("CoreGui")
 
-	local env = (getgenv and getgenv()) or _G -- [unsupported getgenv: _G fallback]
+	local env = (getgenv and getgenv()) or _G
 	if type(env.PulseHub) == "table" and env.PulseHub.destroy then pcall(env.PulseHub.destroy) end
 
 	local local_player = Players.LocalPlayer
@@ -22,7 +20,7 @@
 		W = 260, H = 34 + 296, BAR_H = 34, BEAT = 1,
 	}
 	local http_request = (type(request) == "function" and request) or (type(http_request) == "function" and http_request)
-		or (syn and syn.request) or (http and http.request) -- [unsupported request: hub cannot link]
+		or (syn and syn.request) or (http and http.request)
 	local cfg = { x = false, y = false, minimised = false, volume = 0.5, mute = false }
 	local S = {
 		dead = false, conns = {}, key = nil, url = nil, link = false, err = "Starting", status = nil,
@@ -38,9 +36,8 @@
 		ok = Color3.fromRGB(96, 204, 146), warn = Color3.fromRGB(232, 174, 86),
 	}
 
-	-- settings -------------------------------------------------------------------
 	pcall(function()
-		if not (isfile and readfile and isfile(K.SAVE)) then return end -- [unsupported isfile/readfile: defaults only]
+		if not (isfile and readfile and isfile(K.SAVE)) then return end
 		local data = HttpService:JSONDecode(readfile(K.SAVE))
 		for k, v in pairs(data) do if cfg[k] ~= nil and (type(v) == type(cfg[k]) or ((k == "x" or k == "y") and type(v) == "number")) then cfg[k] = v end end
 	end)
@@ -49,11 +46,10 @@
 		S.dirty = true
 		if not now then return end
 		S.dirty, S.last_save = false, os.clock()
-		if writefile then pcall(writefile, K.SAVE, HttpService:JSONEncode(cfg)) end -- [unsupported writefile: not saved]
+		if writefile then pcall(writefile, K.SAVE, HttpService:JSONEncode(cfg)) end
 	end
 	local function track(c) S.conns[#S.conns + 1] = c; return c end
 
-	-- ui -----------------------------------------------------------------------------
 	local function make(class, props, parent)
 		local inst = Instance.new(class)
 		for k, v in pairs(props) do inst[k] = v end
@@ -90,7 +86,7 @@
 	end
 
 	local gui_parent
-	pcall(function() gui_parent = (gethui and gethui()) or CoreGui end) -- [unsupported gethui: CoreGui fallback]
+	pcall(function() gui_parent = (gethui and gethui()) or CoreGui end)
 	gui_parent = gui_parent or CoreGui
 	pcall(function() for _, g in ipairs(gui_parent:GetChildren()) do if g.Name == "PulseHub_UI" then g:Destroy() end end end)
 	local screen = make("ScreenGui", { Name = "PulseHub_UI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 61 })
@@ -126,7 +122,7 @@
 		local cam = Workspace.CurrentCamera
 		return cam and cam.ViewportSize or Vector2.new(1280, 720)
 	end
-	local pos = { x = 0, y = 0 } -- own position variable; never read AbsolutePosition back
+	local pos = { x = 0, y = 0 }
 	function F.clamp_pos()
 		local v = viewport()
 		pos.x = math.clamp(pos.x, 0, math.max(0, v.X - K.W))
@@ -159,14 +155,12 @@
 	U.doing = line(36, "Doing")
 	U.where = line(54, "Server")
 
-	-- row 1: follow / stay
 	U.btn_follow, U.follow_label = text_button(body, "Follow me", { Name = "Follow", Size = UDim2.new(0.5, -3, 0, 26), Position = UDim2.fromOffset(0, 74) }, function()
 		F.control({ mode = "follow", follow_id = local_player.UserId })
 	end)
 	U.btn_stay, U.stay_label = text_button(body, "Stay", { Name = "Stay", Size = UDim2.new(0.5, -3, 0, 26), Position = UDim2.new(0.5, 3, 0, 74) }, function()
 		F.control({ mode = "stay" })
 	end)
-	-- row 2: bring alt + distance
 	U.btn_bring, U.bring_label = text_button(body, "Bring alt here", { Name = "Bring", Size = UDim2.new(0.5, -3, 0, 26), Position = UDim2.fromOffset(0, 106) }, function()
 		F.bring()
 	end)
@@ -176,9 +170,8 @@
 	local bmore = button(dist_box, { Name = "Further", Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -26, 0, 0) }, function() F.nudge_dist(1) end)
 	bar(bmore, 10, 2, 0, 0); bar(bmore, 2, 10, 0, 0)
 	U.dist = label(dist_box, "4 studs", { Name = "Value", Size = UDim2.new(1, -60, 0, 13), Position = UDim2.new(0, 30, 0.5, -6), TextXAlignment = Enum.TextXAlignment.Center })
-	U.hint = label(body, "Run pulse_alt.lua on your alt", { Name = "Hint", Size = UDim2.new(1, 0, 0, 11), Position = UDim2.fromOffset(0, 138), TextColor3 = P.dim })
+	U.hint = label(body, "Run emma.lua on your alt", { Name = "Hint", Size = UDim2.new(1, 0, 0, 11), Position = UDim2.fromOffset(0, 138), TextColor3 = P.dim })
 
-	-- music: paste a link, the server plays it into CABLE Input (the alt's mic)
 	make("Frame", { Name = "Divider", BackgroundColor3 = P.stroke_b, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), Position = UDim2.fromOffset(0, 156) }, body)
 	U.now = line(164, "Now")
 	U.next = line(182, "Next")
@@ -209,7 +202,6 @@
 	U.vol_fill = make("Frame", { Name = "Fill", BackgroundColor3 = P.accent, BorderSizePixel = 0, Size = UDim2.new(0.6, 0, 1, 0) }, vtrack)
 	corner(U.vol_fill, 3)
 
-	-- server link ----------------------------------------------------------------------
 	function F.server_info()
 		if S.key and S.url then return true end
 		if not readfile then return false end
@@ -283,7 +275,7 @@
 		elseif S.link and F.alt_online() and c.mode == "follow" and (tonumber(c.follow_id) or 0) ~= local_player.UserId then
 			U.hint.Text, U.hint.TextColor3 = "Alt follows someone else: press Follow me", P.warn
 		elseif S.link and not F.alt_online() then
-			U.hint.Text, U.hint.TextColor3 = "Run pulse_alt.lua on your alt", P.dim
+			U.hint.Text, U.hint.TextColor3 = "Run emma.lua on the alt", P.dim
 		elseif S.link then
 			U.hint.Text, U.hint.TextColor3 = "Alt mic: CABLE Output, unmuted", P.dim
 		end
@@ -335,7 +327,7 @@
 		F.refresh()
 	end
 	function F.control(body)
-		if S.not_main and (body.follow_id or body.action) then -- never let the alt make itself the main
+		if S.not_main and (body.follow_id or body.action) then
 			S.flash, S.flash_until = "Not your main: can't change follow/join", os.clock() + 4
 			F.refresh(); return
 		end
@@ -370,7 +362,6 @@
 	function F.bring()
 		if F.alt_here() then return end
 		if game.JobId == "" then U.hint.Text, U.hint.TextColor3 = "No JobId here (Studio?)", P.warn; return end
-		-- follow me too, so the alt starts walking over as soon as it lands
 		F.control({ action = "join", place = game.PlaceId, job = game.JobId, mode = "follow", follow_id = local_player.UserId })
 	end
 	function F.nudge_dist(d)
@@ -379,7 +370,6 @@
 		F.control({ dist = n })
 	end
 
-	-- input + loops ----------------------------------------------------------------------------
 	local drag_start, drag_origin
 	track(U.title.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then

@@ -1,10 +1,7 @@
-# pulse_server.py - local link between pulse_alt.lua (alt account) and your main.
-# Run:  python pulse_server.py        then open http://127.0.0.1:5055 to control the alt.
-# Only listens on 127.0.0.1, so nothing outside this PC can reach it.
 import json, os, random, secrets, shutil, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-try:  # music: Lavalink only (loadtracks + /youtube/stream), ffmpeg → CABLE, lavalink.json required
+try:
     import numpy as np
     import sounddevice as sd
 except Exception:
@@ -15,20 +12,17 @@ URL = f"http://{HOST}:{PORT}"
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(HERE, "pulse_server_state.json")
 WORKSPACE = os.environ.get("VOLT_WORKSPACE") or os.path.join(os.environ.get("LOCALAPPDATA", ""), "Volt", "workspace")
-KEY_FILES = ["MusicPlayerServer.key", "MusicPlayerServer.json"]  # .json copy in case the executor won't read .key files
-ALT_TIMEOUT = 5  # seconds without a beat before the alt shows as offline
+KEY_FILES = ["MusicPlayerServer.key", "MusicPlayerServer.json"]
+ALT_TIMEOUT = 5
 
 lock = threading.Lock()
 
-# music ------------------------------------------------------------------------------
 SR, CH, BLOCK = 48000, 2, 2048
-CABLE = os.environ.get("PULSE_CABLE", "CABLE Input")  # the alt's mic is CABLE Output, so music goes into CABLE Input
+CABLE = os.environ.get("PULSE_CABLE", "CABLE Input")
 MAX_QUEUE = 50
-# autoplay: when nobody has requested anything, play these (one song name or link per line, # for comments)
+
 AUTOPLAY_FILE = os.path.join(HERE, "autoplay.txt")
-AUTOPLAY_DEFAULT = """# Songs the alt plays on its own when nobody has asked for one.
-# One song name (or link) per line. They play shuffled. Edit and save; no restart needed.
-blinding lights the weeknd
+AUTOPLAY_DEFAULT = """blinding lights the weeknd
 levitating dua lipa
 as it was harry styles
 flowers miley cyrus
@@ -44,7 +38,6 @@ lofi hip hop beats
 """
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LAVALINK_FILE = os.path.join(HERE, "lavalink.json")
-
 
 def load_lavalink():
     cfg = {"enabled": False}
@@ -74,16 +67,12 @@ def load_lavalink():
     cfg["api_version"] = int(cfg.get("api_version") or 4)
     return cfg
 
-
 LAVALINK = load_lavalink()
-
 
 def lavalink_enabled():
     return LAVALINK.get("enabled") is True
 
-
 def lavalink_identifier(url):
-    """Everything is resolved by the Lavalink node (search prefixes or URL)."""
     url = str(url or "").strip()
     if not url:
         return ""
@@ -94,7 +83,6 @@ def lavalink_identifier(url):
     if url.startswith(("ytsearch:", "ytmsearch:", "scsearch:")):
         return url
     return "ytmsearch:" + url[:120]
-
 
 def lavalink_pick_track(payload):
     lt = payload.get("loadType")
@@ -128,7 +116,6 @@ def lavalink_pick_track(payload):
         return tracks[0]
     raise RuntimeError("Unexpected Lavalink response")
 
-
 def lavalink_load(identifier):
     if not lavalink_enabled():
         raise RuntimeError("Lavalink not configured")
@@ -146,7 +133,6 @@ def lavalink_load(identifier):
     except urllib.error.URLError as e:
         raise RuntimeError(f"Can't reach Lavalink ({short(e.reason)})") from e
 
-
 def track_duration_sec(info):
     if not isinstance(info, dict):
         return 0
@@ -156,15 +142,12 @@ def track_duration_sec(info):
         return int(info["duration"])
     return 0
 
-
 def lavalink_base():
     scheme = "https" if LAVALINK["ssl"] else "http"
     return f"{scheme}://{LAVALINK['host']}:{LAVALINK['port']}"
 
-
 def lavalink_auth_headers():
     return {"Authorization": str(LAVALINK["password"])}
-
 
 def youtube_id_from_uri(uri, fallback=""):
     uri = str(uri or "")
@@ -174,7 +157,6 @@ def youtube_id_from_uri(uri, fallback=""):
         return urllib.parse.parse_qs(urllib.parse.urlparse(uri).query).get("v", [fallback])[0]
     return fallback
 
-
 def lavalink_youtube_stream(video_id):
     video_id = str(video_id or "").strip()
     if not video_id:
@@ -182,9 +164,7 @@ def lavalink_youtube_stream(video_id):
     url = f"{lavalink_base()}/youtube/stream/{urllib.parse.quote(video_id, safe='')}"
     return url, lavalink_auth_headers()
 
-
 def lavalink_playback(track):
-    """Audio bytes always come from the Lavalink node (YouTube stream plugin)."""
     info = track.get("info") or {}
     source = (info.get("sourceName") or "").lower()
     ident = str(info.get("identifier") or "")
@@ -197,15 +177,12 @@ def lavalink_playback(track):
         f"Not a Lavalink YouTube track (source={source or '?'}). Try a song name so we can ytmsearch it."
     )
 
-
 def short(e, n=90):
     s = str(e).strip().splitlines()
     s = s[-1] if s else type(e).__name__
     return (s[:n] + "...") if len(s) > n else s
 
-
 def find_cables():
-    """Every CABLE Input device, best first. DirectSound goes last: on this PC it accepts audio but passes none to CABLE Output."""
     if not sd:
         return []
     apis = sd.query_hostapis()
@@ -217,16 +194,13 @@ def find_cables():
         found.append((rank.get(apis[d["hostapi"]]["name"], 3), i))
     return [i for _, i in sorted(found)]
 
-
 def find_cable():
     c = find_cables()
     return c[0] if c else None
 
-
 def song_key(url, title=""):
     s = str(url or title or "").strip().lower()
     return " ".join(s.split())[:160]
-
 
 class Player:
     def __init__(self):
@@ -241,8 +215,8 @@ class Player:
         self.skip = threading.Event()
         self.wake = threading.Event()
         self.device = None
-        self.auto = False  # off by default: only plays what people request (no background loop)
-        self.auto_hold = False  # set by stop: stay quiet until the next request or "auto on"
+        self.auto = False
+        self.auto_hold = False
         self.auto_bag = []
         threading.Thread(target=self.loop, daemon=True).start()
 
@@ -297,7 +271,7 @@ class Player:
                     return "Already in queue"
             self.queue.append({"url": url, "title": title, "by": str(by or "")[:40], "dur": 0})
             self.auto_hold = False
-            if self.now and self.now.get("auto"):  # a real request beats autoplay: start it now
+            if self.now and self.now.get("auto"):
                 self.skip.set()
         self.wake.set()
         return ""
@@ -352,7 +326,7 @@ class Player:
         return src, headers
 
     def open_output(self):
-        # try the chosen cable first, then the others (WASAPI can refuse a stream its mix format doesn't match)
+
         tried, last = [], None
         for dev in [self.device] + [d for d in find_cables() if d != self.device]:
             try:
@@ -389,7 +363,7 @@ class Player:
         src, headers = self.resolve(item)
         if self.skip.is_set():
             return
-        # Pick the audio stream, resample to 48 kHz stereo PCM once (no loop / no replay)
+
         out_fmt = ["-map", "0:a:0?", "-vn", "-af", "aresample=48000", "-f", "f32le", "-ac", str(CH), "-ar", str(SR), "pipe:1"]
         if not item.get("_pipe_http"):
             raise RuntimeError("Playback is Lavalink-only")
@@ -397,7 +371,7 @@ class Player:
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         threading.Thread(target=self._pump_http, args=(src, headers), daemon=True).start()
         step = BLOCK * CH * 4
-        LEAD = 0.25  # some drivers (DirectSound) accept seconds of audio without blocking, so pace writes to real time
+        LEAD = 0.25
         try:
             with self.open_output() as out:
                 t0 = time.monotonic()
@@ -419,7 +393,7 @@ class Player:
                     if self.frames == 0:
                         self.error = ""
                     self.frames += len(buf) // (CH * 4)
-                tail = self.frames / SR - (time.monotonic() - t0)  # let the last buffered audio play out
+                tail = self.frames / SR - (time.monotonic() - t0)
                 if tail > 0 and not self.skip.is_set():
                     time.sleep(min(tail, 1.0))
         finally:
@@ -449,13 +423,11 @@ class Player:
             except Exception as e:
                 self.error = short(e)
                 print(f"[music] {item['url']}: {e}")
-                time.sleep(3 if item.get("auto") else 0.5)  # don't hammer YouTube if every autoplay song fails
+                time.sleep(3 if item.get("auto") else 0.5)
             with self.lock:
                 self.now = None
 
-
 player = Player()
-
 
 def load_key():
     for name in KEY_FILES:
@@ -468,13 +440,11 @@ def load_key():
             pass
     return secrets.token_urlsafe(24)
 
-
 def write_key(key):
     os.makedirs(WORKSPACE, exist_ok=True)
     for name in KEY_FILES:
         with open(os.path.join(WORKSPACE, name), "w", encoding="utf-8") as f:
             json.dump({"url": URL, "key": key}, f)
-
 
 def load_state():
     st = {"mode": "follow", "follow_id": 0, "dist": 4, "action": "", "action_seq": 0, "place": 0, "job": ""}
@@ -488,7 +458,6 @@ def load_state():
         pass
     return st
 
-
 def save_state():
     try:
         with open(STATE_FILE, "w", encoding="utf-8") as f:
@@ -496,11 +465,10 @@ def save_state():
     except Exception:
         pass
 
-
 KEY = load_key()
 cmd = load_state()
-alt = {}    # last beat from the alt
-main = {}   # last beat from the main (if a hub script reports it)
+alt = {}
+main = {}
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pulse Server</title><style>
@@ -538,7 +506,7 @@ function mtime(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+String(s%60).pa
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 let filled=false;
 async function load(){const s=await api('/status');const a=s.alt||{};const rows=[
-['Status',s.alt_online?'<span class=ok>linked</span>':'<span class=warn>not linked (run pulse_alt.lua on the alt)</span>'],
+['Status',s.alt_online?'<span class=ok>linked</span>':'<span class=warn>not linked (run emma.lua on the alt)</span>'],
 ['Account',esc(a.display||'-')+' <span class=dim>@'+esc(a.name||'-')+'</span>'],['Doing',esc(a.state||'-')],
 ['Sees main',a.sees_target?'yes':'no'],['Mode',esc(s.cmd.mode)],['Following ID',s.cmd.follow_id||'none set']];
 const m=s.music||{};mvol=m.volume??mvol;const n=m.now;
@@ -550,13 +518,11 @@ const pl=(s.main&&s.main.place)||a.place||'';if(pl)document.getElementById('plac
 load();setInterval(load,1500);
 </script></body></html>"""
 
-
 def num(v, default=0):
     try:
         return int(v)
     except (TypeError, ValueError):
         return default
-
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "PulseServer/1"
@@ -618,10 +584,10 @@ class Handler(BaseHTTPRequestHandler):
                 alt["t"] = time.time()
                 out = {"ok": True, "cmd": dict(cmd)}
             return self.reply(200, out)
-        if self.path == "/main/beat":  # optional: a main-side script reporting where you are
+        if self.path == "/main/beat":
             with lock:
                 uid = num(b.get("user_id"))
-                if cmd["follow_id"] and uid != cmd["follow_id"]:  # hub run on the wrong account (often the alt): don't let it pose as the main
+                if cmd["follow_id"] and uid != cmd["follow_id"]:
                     return self.reply(200, {"ok": True, "not_main": True, "main_id": cmd["follow_id"]})
                 main.update({"user_id": uid, "place": num(b.get("place")), "job": str(b.get("job") or ""), "t": time.time()})
                 if main["user_id"] > 0 and not cmd["follow_id"]:
@@ -643,14 +609,13 @@ class Handler(BaseHTTPRequestHandler):
                     cmd.update({"action": "join", "place": place, "job": job, "action_seq": cmd["action_seq"] + 1})
                 save_state()
             return self.reply(200, self.status())
-        if self.path == "/music":  # {op: add|skip|stop|pause|volume, url, value, by}
+        if self.path == "/music":
             op = b.get("op")
             err = player.add(b.get("url"), b.get("by")) if op == "add" else player.command(op, b.get("value"))
             if err:
                 return self.reply(400, {"ok": False, "error": err})
             return self.reply(200, self.status())
         self.reply(404, {"ok": False, "error": "not found"})
-
 
 if __name__ == "__main__":
     try:
