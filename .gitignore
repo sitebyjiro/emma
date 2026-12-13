@@ -1,5 +1,4 @@
 lavalink.json
-pulse.env
 pulse_server_state.json
 __pycache__/
 *.pyc

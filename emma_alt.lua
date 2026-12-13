@@ -1,15 +1,28 @@
+-- file: emma_alt.lua | executor: volt | purpose: run on your ALT account; follows your main with no server needed, and your main controls it with chat commands
+-- Change MAIN_ID below if your main account changes. These ! commands only work when the MAIN types them:
+--   !follow        follow me (default)
+--   !stay          stop and stay where you are
+--   !come          teleport next to me right now
+--   !dist <2-20>   how far behind me to walk
+--   !sit / !jump   sit down / jump once
+--   !dance         play the dance emote
+--   !reset         respawn the alt
+--   !status        alt says what it is doing in chat
+-- Music: EVERYONE in the server can use these (needs start_pulse_server.bat running on this PC; the alt plays it into voice chat):
+--   /music <song name>   search and queue a song (links get #### by Roblox's chat filter, so use names)
+--   /music skip | stop | pause | resume | np | queue | vol <0-10> | auto on|off
+-- Each request plays once (no loop). Autoplay is off unless someone uses /music auto on.
+--   /music               the alt lists these in chat
+-- !music ;music .music -music work the same as /music, and /play <song> (or !play) queues a song too.
+-- Works in Mic Up: reads TextChatService chat. Replies show on the alt panel only (not in public chat).
 (function()
-	local env_cfg = (getgenv and getgenv()) or _G
-	local MAIN_ID = tonumber(env_cfg.EmmaMainId)
-	if not MAIN_ID or MAIN_ID <= 0 then
-		error("[emma] Run emma.lua first (MAIN_ID comes from config.lua)")
-	end
-	local MUSIC_FOR_EVERYONE = true
-	local MAIN_ONLY_MUSIC = {}
-	local COOLDOWN = 4
-	local MAX_PER_PLAYER = 3
-	local REPLY_IN_CHAT = false
-	local LEAVE_WHEN_MAIN_LEAVES = true
+	local MAIN_ID = 11454073490 -- your main account's user ID
+	local MUSIC_FOR_EVERYONE = true -- false = only your main can use /music
+	local MAIN_ONLY_MUSIC = {} -- commands only your main may use, e.g. { stop = true, vol = true }
+	local COOLDOWN = 4 -- seconds a player waits between /music commands (your main has none)
+	local MAX_PER_PLAYER = 3 -- songs one player can have waiting in the queue (0 = no limit; your main has none)
+	local REPLY_IN_CHAT = false -- music/status replies go to the panel only, not public chat
+	local LEAVE_WHEN_MAIN_LEAVES = true -- quit the alt's game when MAIN_ID leaves (disconnect / leave / hop server)
 
 	if not game:IsLoaded() then game.Loaded:Wait() end
 	local Players = game:GetService("Players")
@@ -23,14 +36,14 @@
 	local Workspace = game:GetService("Workspace")
 	local CoreGui = game:GetService("CoreGui")
 
-	local env = (getgenv and getgenv()) or _G
+	local env = (getgenv and getgenv()) or _G -- [unsupported getgenv: _G fallback]
 	if type(env.EmmaAlt) == "table" and env.EmmaAlt.destroy then pcall(env.EmmaAlt.destroy) end
 
 	local me = Players.LocalPlayer
 	local K = { SAVE = "EmmaAlt.json", W = 230, H = 34 + 122, BAR_H = 34, STEP = 0.1, FAR = 60, CLOSE = 1.5, PREFIX = "!",
 		KEY_FILE = "MusicPlayerServer.key", SERVER = "http://127.0.0.1:5055" }
 	local http_request = (type(request) == "function" and request) or (type(http_request) == "function" and http_request)
-		or (syn and syn.request) or (http and http.request)
+		or (syn and syn.request) or (http and http.request) -- [unsupported request: /music cannot reach the server]
 	local cfg = { x = false, y = false, minimised = false, mode = "follow", dist = 3 }
 	local S = { dead = false, conns = {}, state = "starting", moving = false, dragging = false, dirty = false, last_save = 0, seen = {}, seen_n = 0, cool = {}, main_seen = false, leaving = false, main_gone_since = nil }
 	local F, U = {}, {}
@@ -42,8 +55,9 @@
 		ok = Color3.fromRGB(96, 204, 146), warn = Color3.fromRGB(232, 174, 86),
 	}
 
+	-- settings ---------------------------------------------------------------------
 	pcall(function()
-		if not (isfile and readfile and isfile(K.SAVE)) then return end
+		if not (isfile and readfile and isfile(K.SAVE)) then return end -- [unsupported isfile/readfile: defaults only]
 		local data = HttpService:JSONDecode(readfile(K.SAVE))
 		for k, v in pairs(data) do
 			if cfg[k] ~= nil and (type(v) == type(cfg[k]) or ((k == "x" or k == "y") and type(v) == "number")) then cfg[k] = v end
@@ -55,10 +69,11 @@
 		S.dirty = true
 		if not now then return end
 		S.dirty, S.last_save = false, os.clock()
-		if writefile then pcall(writefile, K.SAVE, HttpService:JSONEncode(cfg)) end
+		if writefile then pcall(writefile, K.SAVE, HttpService:JSONEncode(cfg)) end -- [unsupported writefile: not saved]
 	end
 	local function track(c) S.conns[#S.conns + 1] = c; return c end
 
+	-- ui -------------------------------------------------------------------------------
 	local function make(class, props, parent)
 		local inst = Instance.new(class)
 		for k, v in pairs(props) do inst[k] = v end
@@ -100,7 +115,7 @@
 	end
 
 	local gui_parent
-	pcall(function() gui_parent = (gethui and gethui()) or CoreGui end)
+	pcall(function() gui_parent = (gethui and gethui()) or CoreGui end) -- [unsupported gethui: CoreGui fallback]
 	gui_parent = gui_parent or CoreGui
 	pcall(function() for _, g in ipairs(gui_parent:GetChildren()) do if g.Name == "EmmaAlt_UI" then g:Destroy() end end end)
 	local screen = make("ScreenGui", { Name = "EmmaAlt_UI", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 63 })
@@ -149,6 +164,7 @@
 	label(U.btn_come, "Go to main", { Size = UDim2.new(1, -10, 0, 13), Position = UDim2.new(0, 5, 0.5, -6), TextXAlignment = Enum.TextXAlignment.Center })
 	U.hint = label(body, "Anyone: /music <song>  Main: !follow !stay", { Size = UDim2.new(1, 0, 0, 11), Position = UDim2.fromOffset(0, 96), TextColor3 = P.dim })
 
+	-- helpers ------------------------------------------------------------------------------
 	function F.main_player() return Players:GetPlayerByUserId(MAIN_ID) end
 	function F.my_root()
 		local ch = me.Character
@@ -158,7 +174,7 @@
 		local mp = F.main_player()
 		return mp and mp.Character and mp.Character:FindFirstChild("HumanoidRootPart"), mp
 	end
-	function F.goal(tr) return (tr.CFrame * CFrame.new(1.5, 0, cfg.dist)).Position end
+	function F.goal(tr) return (tr.CFrame * CFrame.new(1.5, 0, cfg.dist)).Position end -- behind and slightly right of the main
 
 	function F.leave_game()
 		if S.leaving or S.dead or me.UserId == MAIN_ID then return end
@@ -229,6 +245,7 @@
 		end)
 	end
 
+	-- movement -------------------------------------------------------------------------------
 	function F.stop_moving()
 		if not S.moving then return end
 		S.moving = false
@@ -253,7 +270,7 @@
 		local goal = F.goal(tr)
 		local flat = Vector3.new(goal.X - hrp.Position.X, 0, goal.Z - hrp.Position.Z).Magnitude
 		local dy = math.abs(goal.Y - hrp.Position.Y)
-		if flat > K.FAR or (dy > 15 and flat > 8) then
+		if flat > K.FAR or (dy > 15 and flat > 8) then -- too far to walk (teleported, flying, fell): snap next to them
 			F.come()
 			S.state = "catching up"
 			return
@@ -270,9 +287,11 @@
 		end
 	end
 
+	-- music (talks to pulse_server.py on this PC) ----------------------------------------------
 	function F.server_info()
 		if S.key and S.url then return true end
 		if not readfile then return false end
+		-- pulse_server.py writes both; some executors refuse to read .key files
 		for _, name in ipairs({ K.KEY_FILE, "MusicPlayerServer.json" }) do
 			local okr, raw = pcall(readfile, name)
 			if okr and type(raw) == "string" and raw ~= "" then
@@ -351,7 +370,7 @@
 		local sub, rest = arg:match("^(%S*)%s*(.*)$")
 		sub = (sub or ""):lower()
 		sub = ALIAS[sub] or sub
-		if not is_main then
+		if not is_main then -- cooldown: extra commands inside it are ignored quietly so spam gets no replies
 			local last = S.cool[user_id]
 			if last and os.clock() - last < COOLDOWN then return end
 			S.cool[user_id] = os.clock()
@@ -399,6 +418,7 @@
 		end)
 	end
 
+	-- chat commands (main only) ---------------------------------------------------------------
 	local commands = {
 		follow = function() F.set_mode("follow") end,
 		stay = function() F.set_mode("stay") end,
@@ -418,14 +438,17 @@
 	}
 	function F.on_chat(user_id, text, msg_id)
 		user_id = tonumber(user_id) or 0
-		if type(text) ~= "string" or user_id <= 0 or user_id == me.UserId then return end
+		if type(text) ~= "string" or user_id <= 0 or user_id == me.UserId then return end -- never react to the alt's own replies
+		-- TextChatService sends rich-text escapes (&amp; etc.); turn them back into characters
 		text = text:gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", "\""):gsub("&apos;", "'"):gsub("&amp;", "&")
 		text = text:gsub("^%s+", ""):gsub("%s+$", "")
 		if text == "" then return end
+		-- one message can arrive through two listeners (one with an id, one without): run it once
 		local key, now = user_id .. "\0" .. text, os.clock()
 		if S.seen[key] and now - S.seen[key] < 2 then return end
-		if S.seen_n > 500 then S.seen, S.seen_n = {}, 0 end
+		if S.seen_n > 500 then S.seen, S.seen_n = {}, 0 end -- everyone's chat passes through here: keep the list small
 		S.seen[key], S.seen_n = now, S.seen_n + 1
+		-- music: /music, !music, ;music, .music, -music, and /play <song> (players in Mic Up type all of these)
 		local word, rest = text:match("^[/!;%.%-]%s*(%a+)%s*(.-)$")
 		word = word and word:lower()
 		local margs = (word == "music" or word == "play" or word == "song") and rest or nil
@@ -435,7 +458,7 @@
 			if not ok then warn("[EmmaAlt] music:", e) end
 			return
 		end
-		if user_id ~= MAIN_ID then return end
+		if user_id ~= MAIN_ID then return end -- the ! movement commands stay main-only
 		if text:sub(1, #K.PREFIX) ~= K.PREFIX then return end
 		local cmd, arg = text:sub(#K.PREFIX + 1):match("^(%S+)%s*(.*)$")
 		local fn = cmd and commands[cmd:lower()]
@@ -445,13 +468,15 @@
 		if not ok then warn("[EmmaAlt] command:", e) end
 		F.refresh()
 	end
+	-- listen through both chat systems: Mic Up uses TextChatService, and Player.Chatted is a backup
+	-- in case a game blanks messages on the way in. on_chat drops the duplicate.
 	pcall(function()
 		track(TextChatService.MessageReceived:Connect(function(m)
 			local src = m.TextSource
 			if src and m.Status ~= Enum.TextChatMessageStatus.Sending then F.on_chat(src.UserId, m.Text, m.MessageId) end
 		end))
 	end)
-	local function hook(plr)
+	local function hook(plr) -- everyone, so /music works for all players
 		if plr == me then return end
 		pcall(function() track(plr.Chatted:Connect(function(text) F.on_chat(plr.UserId, text) end)) end)
 	end
@@ -468,6 +493,7 @@
 		task.defer(F.refresh)
 	end))
 
+	-- input + loops ---------------------------------------------------------------------------
 	local drag_start, drag_origin
 	track(U.title.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -489,7 +515,7 @@
 			F.save()
 		end
 	end))
-	pcall(function()
+	pcall(function() -- anti-AFK so the alt isn't kicked after 20 idle minutes
 		local vu = game:GetService("VirtualUser")
 		track(me.Idled:Connect(function()
 			pcall(function() vu:CaptureController(); vu:ClickButton2(Vector2.new()) end)
@@ -527,8 +553,7 @@
 	env.EmmaAlt = F.api
 
 	if me.UserId == MAIN_ID then
-		U.hint.Text = "Wrong Roblox account — this is your main (" .. tostring(me.UserId) .. "). Run emma.lua on the alt."
-		U.hint.TextColor3 = P.warn
+		U.hint.Text, U.hint.TextColor3 = "This is your MAIN. Run it on the alt.", P.warn
 	elseif LEAVE_WHEN_MAIN_LEAVES then
 		U.hint.Text = "Auto-quit when main leaves the game"
 	end

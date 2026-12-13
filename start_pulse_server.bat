@@ -1,13 +1,14 @@
 @echo off
+REM All-in-one: find Python, install deps, copy scripts to Volt, start pulse_server.py
 title Pulse Server (install + run)
 cd /d "%~dp0"
 setlocal EnableDelayedExpansion
-if exist "%~dp0pulse.env" call "%~dp0pulse.env"
 
 echo.
 echo === Pulse Server - install if needed, then start ===
 echo.
 
+REM --- Find Python ---
 set "PY="
 py -3 -c "import sys" >nul 2>&1 && set "PY=py -3" && goto :py_ok
 py -c "import sys" >nul 2>&1 && set "PY=py" && goto :py_ok
@@ -34,11 +35,18 @@ if not defined PY goto :py_fail
 for /f "delims=" %%v in ('!PY! --version 2^>^&1') do echo Found %%v
 echo.
 
+REM --- lavalink.json ---
 if not exist "%~dp0lavalink.json" (
-    echo ERROR: lavalink.json is missing. Add it next to this .bat file.
-    goto :done_fail
+    if exist "%~dp0lavalink.example.json" (
+        copy /y "%~dp0lavalink.example.json" "%~dp0lavalink.json" >nul
+        echo Created lavalink.json - edit host/password if needed.
+    ) else (
+        echo ERROR: lavalink.json is missing. Add it next to this .bat file.
+        goto :done_fail
+    )
 )
 
+REM --- Python packages ---
 echo Checking Python packages...
 !PY! -c "import sounddevice, numpy" >nul 2>&1
 if errorlevel 1 (
@@ -53,6 +61,7 @@ if errorlevel 1 (
     echo OK: sounddevice, numpy
 )
 
+REM --- ffmpeg ---
 where ffmpeg >nul 2>&1
 if errorlevel 1 (
     echo WARNING: ffmpeg not on PATH. Music may not play.
@@ -61,8 +70,12 @@ if errorlevel 1 (
     echo OK: ffmpeg
 )
 
+REM --- Volt workspace scripts ---
 if not exist "%LOCALAPPDATA%\Volt\workspace\" mkdir "%LOCALAPPDATA%\Volt\workspace\" 2>nul
-echo In Roblox: loadstring from GitHub emma.lua ^(see README^). This PC only runs the music server.
+copy /y "%~dp0emma_alt.lua" "%LOCALAPPDATA%\Volt\workspace\emma_alt.lua" >nul 2>&1
+copy /y "%~dp0pulse_hub.lua" "%LOCALAPPDATA%\Volt\workspace\pulse_hub.lua" >nul 2>&1
+if exist "%~dp0pulse_alt.lua" copy /y "%~dp0pulse_alt.lua" "%LOCALAPPDATA%\Volt\workspace\pulse_alt.lua" >nul 2>&1
+echo Copied .lua scripts to Volt workspace.
 echo.
 echo Alt mic should be CABLE Output ^(unmuted^). Music goes to CABLE Input.
 echo Server: http://127.0.0.1:5055  -  Ctrl+C to stop.
