@@ -116,7 +116,7 @@ def lavalink_pick_track(payload):
         return tracks[0]
     raise RuntimeError("Unexpected Lavalink response")
 
-def lavalink_load(identifier):
+def lavalink_load_payload(identifier):
     if not lavalink_enabled():
         raise RuntimeError("Lavalink not configured")
     scheme = "https" if LAVALINK["ssl"] else "http"
@@ -126,12 +126,37 @@ def lavalink_load(identifier):
     req = urllib.request.Request(url, headers={"Authorization": str(LAVALINK["password"])})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            return lavalink_pick_track(json.loads(r.read()))
+            return json.loads(r.read())
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
         raise RuntimeError(body[:120] or f"Lavalink HTTP {e.code}") from e
     except urllib.error.URLError as e:
         raise RuntimeError(f"Can't reach Lavalink ({short(e.reason)})") from e
+
+def lavalink_tracks_from_payload(payload):
+    lt = payload.get("loadType")
+    if isinstance(lt, str):
+        lt_l = lt.lower()
+        if lt_l == "search":
+            data = payload.get("data") or []
+            return data if isinstance(data, list) else []
+        if lt_l == "track":
+            t = payload.get("data")
+            return [t] if t else []
+        if lt_l == "playlist":
+            data = payload.get("data") or {}
+            tracks = data.get("tracks") if isinstance(data, dict) else data
+            return list(tracks or [])
+    tracks = payload.get("tracks") or []
+    if tracks:
+        return tracks
+    try:
+        return [lavalink_pick_track(payload)]
+    except Exception:
+        return []
+
+def lavalink_load(identifier):
+    return lavalink_pick_track(lavalink_load_payload(identifier))
 
 def track_duration_sec(info):
     if not isinstance(info, dict):
@@ -161,8 +186,15 @@ def lavalink_youtube_stream(video_id):
     video_id = str(video_id or "").strip()
     if not video_id:
         raise RuntimeError("No YouTube video id")
-    url = f"{lavalink_base()}/youtube/stream/{urllib.parse.quote(video_id, safe='')}"
+    url = f"{lavalink_base()}/youtube/stream/{urllib.parse.quote(video_id, safe='')}?itag=140"
     return url, lavalink_auth_headers()
+
+def probe_stream(url, headers):
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        chunk = resp.read(8192)
+    if not chunk:
+        raise RuntimeError("Lavalink stream returned no audio")
 
 def lavalink_playback(track):
     info = track.get("info") or {}
@@ -315,15 +347,32 @@ class Player:
     def resolve(self, item):
         if not lavalink_enabled():
             raise RuntimeError("lavalink.json is not configured")
-        track = lavalink_load(lavalink_identifier(item["url"]))
-        info = track.get("info") or {}
-        item["title"] = (info.get("title") or item.get("title") or item["url"])[:120]
-        item["dur"] = track_duration_sec(info)
-        src, headers = lavalink_playback(track)
-        if not headers.get("Authorization"):
-            raise RuntimeError("Lavalink did not return a stream URL")
-        item["_pipe_http"] = True
-        return src, headers
+        query = lavalink_identifier(item["url"])
+        tracks = lavalink_tracks_from_payload(lavalink_load_payload(query))
+        if not tracks:
+            alt = query
+            if query.startswith("ytmsearch:"):
+                alt = "ytsearch:" + query[10:]
+            if alt != query:
+                tracks = lavalink_tracks_from_payload(lavalink_load_payload(alt))
+        if not tracks:
+            raise RuntimeError("No matches")
+        last = None
+        for track in tracks[:6]:
+            try:
+                info = track.get("info") or {}
+                item["title"] = (info.get("title") or item.get("title") or item["url"])[:120]
+                item["dur"] = track_duration_sec(info)
+                src, headers = lavalink_playback(track)
+                if not headers.get("Authorization"):
+                    raise RuntimeError("Lavalink did not return a stream URL")
+                probe_stream(src, headers)
+                item["_stream_url"] = src
+                item["_stream_hdr"] = headers
+                return src, headers
+            except Exception as e:
+                last = e
+        raise RuntimeError(short(last) if last else "Couldn't stream any match")
 
     def open_output(self):
 
@@ -340,36 +389,15 @@ class Player:
                 last = e
         raise RuntimeError(f"Couldn't open CABLE Input ({short(last)})")
 
-    def _pump_http(self, src, headers):
-        try:
-            req = urllib.request.Request(src, headers=headers or {})
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                while not self.skip.is_set():
-                    chunk = resp.read(65536)
-                    if not chunk:
-                        break
-                    if self.proc.stdin:
-                        self.proc.stdin.write(chunk)
-        except Exception as e:
-            print(f"[music] stream: {e}")
-        finally:
-            if self.proc.stdin:
-                try:
-                    self.proc.stdin.close()
-                except Exception:
-                    pass
-
     def play(self, item):
         src, headers = self.resolve(item)
         if self.skip.is_set():
             return
 
         out_fmt = ["-map", "0:a:0?", "-vn", "-af", "aresample=48000", "-f", "f32le", "-ac", str(CH), "-ar", str(SR), "pipe:1"]
-        if not item.get("_pipe_http"):
-            raise RuntimeError("Playback is Lavalink-only")
-        cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-stream_loop", "0", "-i", "pipe:0", *out_fmt]
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
-        threading.Thread(target=self._pump_http, args=(src, headers), daemon=True).start()
+        hdr = "".join(f"{k}: {v}\r\n" for k, v in (headers or {}).items())
+        cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-headers", hdr, "-i", src, *out_fmt]
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         step = BLOCK * CH * 4
         LEAD = 0.25
         try:
@@ -401,7 +429,12 @@ class Player:
             err = self.proc.stderr.read().decode(errors="replace")
             self.proc.wait()
             if self.frames == 0 and not self.skip.is_set():
-                raise RuntimeError(err or "Couldn't play that link")
+                msg = (err or "").strip()
+                if "HTTP error 500" in msg or "500 Internal Server Error" in msg:
+                    msg = "Lavalink could not stream that YouTube track (500). Try another song name."
+                elif "Invalid data" in msg or "pipe:0" in msg:
+                    msg = "No audio from Lavalink stream. Try another song or check the node YouTube plugin."
+                raise RuntimeError(msg or "Couldn't play that link")
 
     def loop(self):
         while True:

@@ -524,7 +524,8 @@
 	env.EmmaAlt = F.api
 
 	if me.UserId == MAIN_ID then
-		U.hint.Text, U.hint.TextColor3 = "This is your MAIN. Run it on the alt.", P.warn
+		U.hint.Text = "Wrong Roblox account — this is your main (" .. tostring(me.UserId) .. "). Run emma.lua on the alt."
+		U.hint.TextColor3 = P.warn
 	elseif LEAVE_WHEN_MAIN_LEAVES then
 		U.hint.Text = "Auto-quit when main leaves the game"
 	end

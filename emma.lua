@@ -19,9 +19,6 @@
 		or (http and http.request)
 
 	local function fetch(name)
-		if readfile and isfile and isfile(name) then
-			return readfile(name)
-		end
 		local url = REPO .. name
 		if http_request then
 			local ok, res = pcall(http_request, { Url = url, Method = "GET" })
@@ -30,9 +27,15 @@
 			end
 		end
 		if http_get then
-			return http_get(url)
+			local ok, body = pcall(http_get, url)
+			if ok and type(body) == "string" and body ~= "" then
+				return body
+			end
 		end
-		error("[emma] Cannot download " .. name .. " (need readfile, request(), or HttpGet)")
+		if readfile and isfile and isfile(name) then
+			return readfile(name)
+		end
+		error("[emma] Cannot download " .. name .. " (need request(), HttpGet, or local file)")
 	end
 
 	local script = (me.UserId == MAIN_ID) and "pulse_hub.lua" or "emma_alt.lua"
