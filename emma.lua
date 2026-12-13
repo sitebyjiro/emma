@@ -1,5 +1,4 @@
 (function()
-	local MAIN_ID = 11454073490
 	local REPO = "https://raw.githubusercontent.com/sitebyjiro/emma/main/"
 
 	if not game:IsLoaded() then game.Loaded:Wait() end
@@ -8,7 +7,6 @@
 	local me = Players.LocalPlayer
 
 	local env = (getgenv and getgenv()) or _G
-	env.EmmaMainId = MAIN_ID
 
 	local http_get = (type(game.HttpGet) == "function" and function(url)
 		return game:HttpGet(url)
@@ -38,17 +36,27 @@
 		error("[emma] Cannot download " .. name .. " (need request(), HttpGet, or local file)")
 	end
 
-	local script = (me.UserId == MAIN_ID) and "pulse_hub.lua" or "emma_alt.lua"
-	if me.UserId == MAIN_ID then
-		print("[emma] Main account → pulse_hub")
-	else
-		print("[emma] Alt account → emma_alt (main id " .. tostring(MAIN_ID) .. ")")
+	local function load_module(name)
+		local src = fetch(name)
+		local fn, err = loadstring(src, name)
+		if not fn then
+			error("[emma] " .. tostring(err))
+		end
+		return fn()
 	end
 
-	local src = fetch(script)
-	local fn, err = loadstring(src, script)
-	if not fn then
-		error("[emma] " .. tostring(err))
+	local cfg = load_module("config.lua")
+	local MAIN_ID = tonumber(cfg and cfg.MAIN_ID)
+	if not MAIN_ID or MAIN_ID <= 0 then
+		error("[emma] config.lua MAIN_ID is invalid")
 	end
-	fn()
+
+	env.EmmaMainId = MAIN_ID
+
+	local on_main = me.UserId == MAIN_ID
+	local script = on_main and "pulse_hub.lua" or "emma_alt.lua"
+
+	print(string.format("[emma] account=%s MAIN_ID=%s -> %s", tostring(me.UserId), tostring(MAIN_ID), script))
+
+	loadstring(fetch(script), script)()
 end)()

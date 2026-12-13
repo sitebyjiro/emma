@@ -1,6 +1,9 @@
 (function()
 	local env_cfg = (getgenv and getgenv()) or _G
-	local MAIN_ID = tonumber(env_cfg.EmmaMainId) or 11454073490
+	local MAIN_ID = tonumber(env_cfg.EmmaMainId)
+	if not MAIN_ID or MAIN_ID <= 0 then
+		error("[emma] Run emma.lua first (MAIN_ID comes from config.lua)")
+	end
 	local MUSIC_FOR_EVERYONE = true
 	local MAIN_ONLY_MUSIC = {}
 	local COOLDOWN = 4
