@@ -13,9 +13,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/sitebyjiro/emma/main/
 - **Main** → loads `pulse_hub.lua`
 - **Alt** → loads `emma_alt.lua`
 
-Offline/local: run **`emma.lua`** from Volt’s workspace (the bat copies `emma.lua` + both scripts; loader uses local files first).
-
-You can still run `emma_alt.lua` or `pulse_hub.lua` alone if you prefer.
+The share zip is **server only** (bat + Python + Lavalink config). Lua always comes from GitHub loadstring above.
 
 ## Music (still needs this PC once)
 

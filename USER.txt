@@ -1,0 +1,18 @@
+Emma — server package (no Lua in this zip)
+==========================================
+
+1. Unzip anywhere on the ALT PC (same PC you play the alt on).
+
+2. Lavalink: edit lavalink.json OR copy pulse.env.example to pulse.env
+
+3. Double-click start_pulse_server.bat and leave the window open.
+
+4. Roblox voice: alt mic = CABLE Output (unmuted). Music goes to CABLE Input.
+
+5. In Volt, run this (edit MAIN_ID on GitHub in emma.lua first, or fork the repo):
+
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sitebyjiro/emma/main/emma.lua"))()
+
+   Main account → hub panel. Alt account → follow + /music.
+
+Music only works while start_pulse_server.bat is running.

@@ -73,10 +73,7 @@ if errorlevel 1 (
 
 REM --- Volt workspace scripts ---
 if not exist "%LOCALAPPDATA%\Volt\workspace\" mkdir "%LOCALAPPDATA%\Volt\workspace\" 2>nul
-copy /y "%~dp0emma.lua" "%LOCALAPPDATA%\Volt\workspace\emma.lua" >nul 2>&1
-copy /y "%~dp0emma_alt.lua" "%LOCALAPPDATA%\Volt\workspace\emma_alt.lua" >nul 2>&1
-copy /y "%~dp0pulse_hub.lua" "%LOCALAPPDATA%\Volt\workspace\pulse_hub.lua" >nul 2>&1
-echo Copied emma.lua + alt/hub to Volt workspace. Execute emma.lua on main and alt.
+echo In Roblox: loadstring from GitHub emma.lua ^(see README^). This PC only runs the music server.
 echo.
 echo Alt mic should be CABLE Output ^(unmuted^). Music goes to CABLE Input.
 echo Server: http://127.0.0.1:5055  -  Ctrl+C to stop.
