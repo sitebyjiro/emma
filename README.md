@@ -4,7 +4,7 @@ Single-user setup: alt follows your main, `/music` plays through VB-CABLE into v
 
 ## Loadscript (one loader — main or alt)
 
-Edit **`MAIN_ID`** once in [emma.lua](emma.lua) (your main’s Roblox user ID). Run the **same** loader on both accounts:
+Edit **`MAIN_ID`** once in [config.lua](config.lua) (your main’s Roblox user ID). Run the **same** loader on both accounts:
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/sitebyjiro/emma/main/emma.lua"))()

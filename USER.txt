@@ -15,6 +15,6 @@ Emma — server package (no Lua in this zip)
 loadstring(game:HttpGet("https://raw.githubusercontent.com/sitebyjiro/emma/main/emma.lua"))()
 
    Main account → hub panel. Alt account → follow + /music.
-   Edit MAIN_ID in emma.lua on GitHub first.
+   Main id is set in config.lua on GitHub (11454073490).
 
 Music only works while start_pulse_server.bat is running.

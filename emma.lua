@@ -58,5 +58,9 @@
 
 	print(string.format("[emma] account=%s MAIN_ID=%s -> %s", tostring(me.UserId), tostring(MAIN_ID), script))
 
-	loadstring(fetch(script), script)()
+	local fn, err = loadstring(fetch(script), script)
+	if not fn then
+		error("[emma] " .. tostring(err))
+	end
+	fn()
 end)()
