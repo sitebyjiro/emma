@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "host": "your-lavalink-host",
+  "port": 2333,
+  "password": "your-password",
+  "ssl": false,
+  "api_version": 4
+}
