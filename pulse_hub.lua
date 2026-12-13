@@ -1,5 +1,5 @@
--- file: pulse_hub.lua | executor: volt | purpose: run on your MAIN account; reports your server to pulse_server.py and controls pulse_alt.lua (follow, stay, distance, bring the alt to your server) from a small panel
--- Start pulse_server.py first, then run this on your main and pulse_alt.lua on your alt.
+-- file: pulse_hub.lua | run via emma.lua on your MAIN account (or alone on main)
+-- Start start_pulse_server.bat first. Alt uses emma.lua / emma_alt.lua.
 (function()
 	if not game:IsLoaded() then game.Loaded:Wait() end
 	local Players = game:GetService("Players")

@@ -1,5 +1,5 @@
--- file: emma_alt.lua | executor: volt | purpose: run on your ALT account; follows your main with no server needed, and your main controls it with chat commands
--- Change MAIN_ID below if your main account changes. These ! commands only work when the MAIN types them:
+-- file: emma_alt.lua | run via emma.lua on the ALT, or alone on the alt account
+-- MAIN_ID: set once in emma.lua (or EmmaMainId in getgenv). These ! commands only work when the MAIN types them:
 --   !follow        follow me (default)
 --   !stay          stop and stay where you are
 --   !come          teleport next to me right now
@@ -16,7 +16,8 @@
 -- !music ;music .music -music work the same as /music, and /play <song> (or !play) queues a song too.
 -- Works in Mic Up: reads TextChatService chat. Replies show on the alt panel only (not in public chat).
 (function()
-	local MAIN_ID = 11830291345 -- your main account's user ID
+	local env_cfg = (getgenv and getgenv()) or _G
+	local MAIN_ID = tonumber(env_cfg.EmmaMainId) or 11830291345
 	local MUSIC_FOR_EVERYONE = true -- false = only your main can use /music
 	local MAIN_ONLY_MUSIC = {} -- commands only your main may use, e.g. { stop = true, vol = true }
 	local COOLDOWN = 4 -- seconds a player waits between /music commands (your main has none)

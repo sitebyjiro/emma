@@ -2,15 +2,20 @@
 
 Single-user setup: alt follows your main, `/music` plays through VB-CABLE into voice chat.
 
-## Loadscript (Volt / executor)
+## Loadscript (one loader — main or alt)
 
-Edit `MAIN_ID` in [emma_alt.lua](emma_alt.lua) on GitHub (your main’s Roblox user ID), then:
+Edit **`MAIN_ID`** once in [emma.lua](emma.lua) (your main’s Roblox user ID). Run the **same** loader on both accounts:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/sitebyjiro/emma/main/emma_alt.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/sitebyjiro/emma/main/emma.lua"))()
 ```
 
-If `HttpGet` is blocked, use your executor’s `request()` to fetch the same URL and `loadstring` the body.
+- **Main** → loads `pulse_hub.lua`
+- **Alt** → loads `emma_alt.lua`
+
+Offline/local: run **`emma.lua`** from Volt’s workspace (the bat copies `emma.lua` + both scripts; loader uses local files first).
+
+You can still run `emma_alt.lua` or `pulse_hub.lua` alone if you prefer.
 
 ## Music (still needs this PC once)
 
